@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Socios · Club Deportivo Alvear</title>
+<link rel="icon" href="escudo.png">
+<link rel="apple-touch-icon" href="escudo.png">
+<link rel="manifest" href="manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Socios CDA">
+<meta name="theme-color" content="#B3121E">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#151515;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#4A0A0E;font-size:15px;line-height:1.45}
+#app{max-width:480px;margin:0 auto;min-height:100vh;background:#F3E7D3;display:flex;flex-direction:column}
+.hd{background:#B3121E;color:#F3E7D3;padding:14px 18px;display:flex;align-items:center;gap:12px}
+.hd.os{background:#151515;border-bottom:4px solid #B3121E}
+.hd h1{font-size:18px;margin:0;font-weight:600}.hd small{display:block;font-size:12px;opacity:.9}
+.cr{border-radius:50%;background:#151515;color:#E23A3A;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;border:2px solid #F3E7D3;flex-shrink:0}
+.pad{padding:16px 18px}
+label.lb{display:block;font-size:13px;color:#7A2A2E;margin:12px 0 4px}
+input,select{width:100%;font-size:16px;padding:11px 12px;border:1px solid #C9A9A0;border-radius:10px;background:#FBF5EA;color:#4A0A0E}
+.bt{display:block;width:100%;background:#B3121E;color:#F3E7D3;border:0;border-radius:12px;padding:14px;font-size:16px;font-weight:600;text-align:center;margin-top:12px;cursor:pointer;text-decoration:none}
+.bt.os{background:#151515}.bt.ln{background:transparent;border:1.5px solid #B3121E;color:#B3121E}
+.bt.ok{background:#1E5C2A;color:#D6F0D0}
+.bt:disabled{opacity:.6}
+.op{border:1.5px solid #C9A9A0;border-radius:10px;padding:10px 12px;margin-top:8px;display:flex;gap:10px;align-items:flex-start;cursor:pointer;background:#FBF5EA}
+.op input{width:auto;margin-top:4px}.op.sel{border:2px solid #B3121E}
+.err{color:#A32D2D;font-size:14px;margin-top:10px;min-height:1em}
+.foto{border:2px dashed #B3121E;border-radius:12px;padding:14px;text-align:center;color:#B3121E;cursor:pointer;display:block}
+.chip{display:inline-block;border-radius:20px;padding:3px 12px;font-size:13px;font-weight:600}
+.verde{background:#1E5C2A;color:#D6F0D0}.amarillo{background:#8A6A0B;color:#FFF1C7}.rojo{background:#8E1520;color:#FBD5D5}
+.card{background:#151515;color:#F3E7D3;border-radius:16px;overflow:hidden}
+.row{display:flex;justify-content:space-between;border-bottom:1px solid #D9C3B8;padding:8px 0}
+.lista div.it{background:#FBF5EA;border:1px solid #D9C3B8;border-radius:10px;padding:10px 12px;margin-top:8px;display:flex;justify-content:space-between;align-items:center;cursor:pointer}
+.met{display:grid;grid-template-columns:1fr 1fr;gap:10px}.met div{background:#FBF5EA;border-radius:12px;padding:12px}.met b{display:block;font-size:24px;color:#B3121E}
+.tip{font-size:13px;color:#9A6A66;text-align:center;margin-top:12px}
+.full{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px}
+.cargando{padding:60px;text-align:center;color:#9A6A66}
+a{color:#B3121E}
+</style>
+</head>
+<body>
+<div id="app"><div class="cargando">Cargando…</div></div>
+<input type="file" id="cam" accept="image/*" capture="environment" hidden>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const API_URL = 'https://script.google.com/macros/s/AKfycbwq68s6dIcSReIZe34zE6QQoQB1l2N6CMS9bvtH0tCIqzavm2-YW5vTopCc9ZqQ6M7PiQ/exec';
+const EN_APPS_SCRIPT = !!(window.google && google.script && google.script.run);
+const api = (fn, ...a) => EN_APPS_SCRIPT
+  ? new Promise((ok, ko) => google.script.run.withSuccessHandler(ok).withFailureHandler(ko)[fn](...a))
+  : fetch(API_URL, { method: 'POST', body: JSON.stringify({ fn: fn, args: a }), credentials: 'omit', redirect: 'follow' })
+      .catch(() => { throw new Error('Sin conexión. Revisá internet y probá de nuevo.'); })
+      .then(r => r.json())
+      .then(j => { if (!j.ok) throw new Error(j.error); return j.data; });
+const msg = e => (e && e.message) ? e.message.replace(/^Error:\s*/, '') : String(e);
+const LS = {
+  get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} }
+};
+const pesos = n => '$' + Number(n || 0).toLocaleString('es-AR');
+let CONF = { mpLink: '', escudo: null, cuota: 8000, trimestre: 24000 };
+let EMP = null; try { EMP = JSON.parse(LS.get('cda_emp') || 'null'); } catch (e) {}
+let PAGO = 'mp', FOTO = null, ACTUAL = null;
+
+function render(html) { $('#app').innerHTML = html; window.scrollTo(0, 0); }
+function escudo(px) {
+  return CONF.escudo ? `<img src="${CONF.escudo}" alt="" style="width:${px}px;height:${px}px;object-fit:contain">`
+                     : `<div class="cr" style="width:${px}px;height:${px}px">CDA</div>`;
+}
+function hd(titulo, sub, oscuro, volver) {
+  return `<div class="hd ${oscuro ? 'os' : ''}">${volver ? `<span onclick="${volver}" style="font-size:22px;cursor:pointer">‹</span>` : ''}${escudo(36)}<div><h1>${esc(titulo)}</h1>${sub ? `<small>${esc(sub)}</small>` : ''}</div></div>`;
+}
+function ocupado(btn, si) { if (!btn) return; btn.disabled = si; if (si) { btn.dataset.t = btn.textContent; btn.textContent = 'Un momento…'; } else if (btn.dataset.t) btn.textContent = btn.dataset.t; }
+function dosToques(btn, fn) {
+  if (btn.dataset.ok) return fn();
+  btn.dataset.ok = 1; const t = btn.textContent; btn.textContent = 'Tocá de nuevo para confirmar';
+  setTimeout(() => { if (btn.isConnected && btn.textContent.startsWith('Tocá')) { btn.textContent = t; delete btn.dataset.ok; } }, 4000);
+}
+
+/* ---------- Inicio ---------- */
+async function arrancar() {
+  try { CONF = await api('config'); } catch (e) {}
+  let v = document.body.dataset.v;
+  try { if (!v) v = new URLSearchParams(location.search).get('v'); } catch (e) {}
+  if (v) return verificar(v);
+  if (LS.get('cda_socio')) return abrirCarnet();
+  if (EMP) return panel();
+  inicio();
+}
+function inicio() {
+  render(`<div class="full" style="background:#151515;color:#F3E7D3">
+    ${escudo(110)}
+    <h1 style="margin:18px 0 0;font-size:24px">Club Deportivo Alvear</h1>
+    <div style="color:#E23A3A">Los Rojinegros · desde 1919</div>
+    <div style="width:100%;margin-top:32px">
+      <button class="bt" onclick="loginSocio()">Mi carnet</button>
+      <button class="bt ln" style="color:#F3E7D3;border-color:#F3E7D3" onclick="alta(false)">Asociarme al club</button>
+    </div>
+    <button class="bt ln" style="margin-top:36px;color:#C9A9A0;border-color:#5a4a48;font-size:14px;padding:10px" onclick="loginEmp()">Ingreso empleados</button>
+  </div>`);
+}
+
+/* ---------- Alta ---------- */
+function alta(staff) {
+  PAGO = 'mp'; FOTO = null;
+  render(`${hd(staff ? 'Nuevo socio' : 'Asociate al club', staff ? 'Carga desde secretaría' : 'Los Rojinegros desde 1919', staff, staff ? 'panel()' : 'inicio()')}
+  <div class="pad">
+    <label class="lb">Nombre y apellido</label><input id="a_nom" autocomplete="name">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      <div><label class="lb">DNI</label><input id="a_dni" inputmode="numeric"></div>
+      <div><label class="lb">Nacimiento</label><input id="a_nac" type="date"></div>
+    </div>
+    <label class="lb">WhatsApp</label><input id="a_tel" inputmode="tel" placeholder="2344 15 123456">
+    <label class="lb">Foto para el carnet ${staff ? '(opcional)' : ''}</label>
+    <label class="foto" for="a_foto" id="a_prev">📷<br>Sacate una selfie de frente, con buena luz</label>
+    <input type="file" id="a_foto" accept="image/*" capture="user" hidden onchange="cargarFoto(this)">
+    <label class="lb">¿Cómo querés pagar?</label>
+    <div class="op sel" id="op_mp" onclick="elegir('mp')"><input type="radio" name="pg" checked><div><b>MercadoPago, débito mensual</b><br><small>${pesos(CONF.cuota)} por mes · incluye carnet en el celular</small></div></div>
+    <div class="op" id="op_cob" onclick="elegir('cobrador')"><input type="radio" name="pg"><div><b>Cobrador o transferencia</b><br><small>${pesos(CONF.trimestre)} trimestral adelantado</small></div></div>
+    <div class="err" id="a_err"></div>
+    <button class="bt" id="a_btn" onclick="enviarAlta(${staff ? 'true' : 'false'})">${staff ? 'Dar de alta' : 'Enviar adhesión'}</button>
+  </div>`);
+}
+function elegir(p) {
+  PAGO = p;
+  $('#op_mp').classList.toggle('sel', p === 'mp'); $('#op_cob').classList.toggle('sel', p !== 'mp');
+  $('#op_mp input').checked = p === 'mp'; $('#op_cob input').checked = p !== 'mp';
+}
+function cargarFoto(inp) {
+  const f = inp.files && inp.files[0]; if (!f) return;
+  achicar(f, 600, 0.82).then(url => {
+    FOTO = url;
+    $('#a_prev').innerHTML = `<img src="${url}" style="width:120px;height:150px;object-fit:cover;border-radius:10px"><br><small>Tocá para cambiarla</small>`;
+  });
+}
+function achicar(file, max, calidad) {
+  return new Promise((ok, ko) => {
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(img.src); ok(c.toDataURL('image/jpeg', calidad));
+    };
+    img.onerror = ko; img.src = URL.createObjectURL(file);
+  });
+}
+async function enviarAlta(staff) {
+  const d = { nombre: $('#a_nom').value.trim(), dni: $('#a_dni').value, nac: $('#a_nac').value, tel: $('#a_tel').value, pago: PAGO, foto: FOTO };
+  const e = $('#a_err'); e.textContent = '';
+  if (d.nombre.split(' ').filter(Boolean).length < 2) return e.textContent = 'Escribí nombre y apellido.';
+  if (!/^\d{7,8}$/.test(d.dni.replace(/\D/g, ''))) return e.textContent = 'El DNI tiene que tener 7 u 8 números.';
+  if (d.tel.replace(/\D/g, '').length < 8) return e.textContent = 'Revisá el número de WhatsApp.';
+  if (!staff && !FOTO) return e.textContent = 'Falta la foto para el carnet.';
+  const b = $('#a_btn'); ocupado(b, true);
+  try {
+    const r = staff ? await emp('altaDesdeSecretaria', d) : await api('altaSocio', d);
+    if (!staff) LS.set('cda_socio', r.token);
+    gracias(r, staff);
+  } catch (x) { e.textContent = msg(x); ocupado(b, false); }
+}
+function gracias(r, staff) {
+  const mp = PAGO === 'mp' && CONF.mpLink;
+  render(`${hd('Adhesión recibida', '', staff)}
+  <div class="pad" style="text-align:center">
+    <div style="font-size:54px;color:#1E5C2A">✔</div>
+    <div style="font-size:21px;font-weight:600">${staff ? 'Socio dado de alta' : 'Ya sos rojinegro, ' + esc(r.nombre.split(' ')[0])}</div>
+    <div style="margin-top:6px">${staff ? 'Número asignado' : 'Tu número de socio es'}</div>
+    <div style="font-size:44px;font-weight:700;color:#B3121E">${esc(r.num)}</div>
+    ${mp ? `<div class="card" style="padding:14px;text-align:left;margin-top:12px"><b style="color:#E23A3A">Último paso</b><br>Activá el débito automático por MercadoPago y olvidate de la cuota.</div>
+      <a class="bt" href="${esc(CONF.mpLink)}" target="_blank">Activar en MercadoPago</a>` : ''}
+    ${staff ? `<button class="bt os" onclick="panel()">Volver al panel</button>` : `<button class="bt ${mp ? 'ln' : ''}" onclick="abrirCarnet()">Ver mi carnet</button>`}
+  </div>`);
+}
+
+/* ---------- Carnet del socio ---------- */
+function loginSocio() {
+  render(`${hd('Mi carnet', '', false, 'inicio()')}
+  <div class="pad" style="text-align:center;padding-top:30px">
+    ${escudo(90)}
+    <h2 style="font-size:20px">Ingresá a tu carnet</h2>
+    <div style="text-align:left">
+      <label class="lb">N° de socio</label><input id="s_num" inputmode="numeric">
+      <label class="lb">DNI</label><input id="s_dni" inputmode="numeric">
+    </div>
+    <div class="err" id="s_err"></div>
+    <button class="bt" id="s_btn" onclick="entrarSocio()">Ver mi carnet</button>
+    <p class="tip">Lo pedimos una sola vez: después el celular te recuerda.</p>
+  </div>`);
+}
+async function entrarSocio() {
+  const b = $('#s_btn'); ocupado(b, true);
+  try { const r = await api('ingresarSocio', $('#s_num').value, $('#s_dni').value); LS.set('cda_socio', r.token); verCarnet(r.carnet); }
+  catch (e) { $('#s_err').textContent = msg(e); ocupado(b, false); }
+}
+async function abrirCarnet() {
+  render('<div class="cargando">Buscando tu carnet…</div>');
+  try { verCarnet(await api('miCarnet', LS.get('cda_socio'))); }
+  catch (e) { LS.set('cda_socio', null); loginSocio(); }
+}
+function verCarnet(c) {
+  ACTUAL = c;
+  render(`<div style="background:#151515;flex:1;padding:18px;color:#F3E7D3">
+    <div style="background:#B3121E;border-radius:16px;overflow:hidden">
+      <div style="display:flex;align-items:center;gap:10px;padding:12px 14px;background:#151515;border-bottom:4px solid #B3121E">${escudo(38)}<div><b>Club Deportivo Alvear</b><br><small style="color:#E23A3A">Carnet de socio</small></div></div>
+      <div style="display:flex;gap:14px;padding:14px">
+        ${c.foto ? `<img src="${c.foto}" style="width:84px;height:104px;object-fit:cover;border-radius:8px;background:#F3E7D3">` : `<div style="width:84px;height:104px;border-radius:8px;background:#F3E7D3"></div>`}
+        <div style="font-size:14px"><div style="font-size:18px;font-weight:600">${esc(c.nombre)}</div>N° ${esc(c.num)}<br>DNI ${esc(c.dni)}${c.alta ? '<br>Socio desde ' + esc(c.alta) : ''}</div>
+      </div>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px">
+      <span class="chip ${c.semaforo}">${esc(c.estado)}</span>
+      ${c.hasta ? `<small style="color:#C9A9A0">Pagado hasta ${esc(c.hasta)}</small>` : ''}
+    </div>
+    <div style="background:#F3E7D3;border-radius:12px;padding:12px;margin:16px auto 0;width:184px"><div id="qr"></div></div>
+    <p class="tip" style="color:#C9A9A0">Mostralo en la entrada · se verifica en vivo</p>
+    ${!c.mp && CONF.mpLink ? `<a class="bt" href="${esc(CONF.mpLink)}" target="_blank">Pasarme al débito por MercadoPago</a>` : ''}
+    <button class="bt ln" style="color:#F3E7D3;border-color:#F3E7D3" onclick="descargar()">Descargar carnet</button>
+    <p class="tip" style="color:#C9A9A0">Consejo: agregá esta página a la pantalla de inicio y queda como una app.</p>
+    <button class="bt ln" style="color:#9A6A66;border-color:#5a4a48;font-size:14px;padding:10px" onclick="LS.set('cda_socio',null);inicio()">Salir</button>
+  </div>`);
+  new QRCode($('#qr'), { text: c.qr, width: 160, height: 160, colorDark: '#151515', colorLight: '#F3E7D3', correctLevel: QRCode.CorrectLevel.M });
+}
+function cargarImg(src) { return new Promise(ok => { if (!src) return ok(null); const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; }); }
+async function descargar() {
+  const c = ACTUAL, W = 1000, H = 640, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d');
+  g.fillStyle = '#151515'; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#B3121E'; g.fillRect(0, 150, W, 16); g.fillRect(0, H - 40, W, 40);
+  const [esc_, foto] = await Promise.all([cargarImg(CONF.escudo), cargarImg(c.foto)]);
+  if (esc_) g.drawImage(esc_, 40, 25, 100, 100);
+  g.fillStyle = '#F3E7D3'; g.font = '600 44px system-ui,sans-serif'; g.fillText('Club Deportivo Alvear', 165, 80);
+  g.fillStyle = '#E23A3A'; g.font = '28px system-ui,sans-serif'; g.fillText('Carnet de socio', 165, 122);
+  g.fillStyle = '#F3E7D3'; g.fillRect(40, 200, 220, 280);
+  if (foto) { const k = Math.max(220 / foto.width, 280 / foto.height), w = foto.width * k, h = foto.height * k; g.save(); g.beginPath(); g.rect(40, 200, 220, 280); g.clip(); g.drawImage(foto, 40 + (220 - w) / 2, 200 + (280 - h) / 2, w, h); g.restore(); }
+  g.fillStyle = '#F3E7D3'; g.font = '600 40px system-ui,sans-serif'; g.fillText(c.nombre, 290, 250);
+  g.font = '32px system-ui,sans-serif'; g.fillText('Socio N° ' + c.num, 290, 305); g.fillText('DNI ' + c.dni, 290, 355);
+  if (c.alta) g.fillText('Socio desde ' + c.alta, 290, 405);
+  const q = $('#qr canvas'); g.fillStyle = '#F3E7D3'; g.fillRect(730, 280, 230, 230); if (q) g.drawImage(q, 745, 295, 200, 200);
+  g.fillStyle = '#C9A9A0'; g.font = '22px system-ui,sans-serif'; g.fillText('El estado de la cuota se verifica en vivo con el QR', 290, 545);
+  g.fillStyle = '#F3E7D3'; g.font = '22px system-ui,sans-serif'; g.fillText('Av. Sarmiento 1104 · General Alvear · @clubdeportivoalvear', 40, H - 12);
+  const url = cv.toDataURL('image/png');
+  render(`${hd('Tu carnet', '', true, 'verCarnet(ACTUAL)')}<div class="pad" style="text-align:center">
+    <img src="${url}" style="width:100%;border-radius:12px">
+    <a class="bt" href="${url}" download="carnet-socio-${esc(c.num)}.png">Guardar imagen</a>
+    <p class="tip">Si el botón no funciona, mantené apretada la imagen y elegí "Guardar imagen".</p>
+    <button class="bt ln" onclick="verCarnet(ACTUAL)">Volver</button></div>`);
+}
+
+/* ---------- Verificación (QR) ---------- */
+async function verificar(v) {
+  render('<div class="cargando">Verificando…</div>');
+  let r;
+  try { r = await api('verificar', v, EMP ? EMP.token : null); } catch (e) { r = { ok: false, motivo: msg(e) }; }
+  resultado(r);
+}
+function resultado(r) {
+  const col = !r.ok ? 'rojo' : r.semaforo;
+  const titulo = !r.ok ? r.motivo : col === 'verde' ? 'Puede pasar' : col === 'amarillo' ? 'Puede pasar · avisale que regularice' : 'No está al día';
+  render(`${hd('Portería', EMP ? EMP.nombre : 'Verificación de socio', true, EMP ? 'panel()' : '')}
+  <div class="full ${col}" style="justify-content:flex-start;padding-top:36px">
+    <div style="font-size:60px;line-height:1">${col === 'verde' ? '✔' : col === 'amarillo' ? '!' : '✖'}</div>
+    <div style="font-size:26px;font-weight:700;margin-top:6px">${esc(titulo)}</div>
+    ${r.ok ? `${r.foto ? `<img src="${r.foto}" style="width:130px;height:160px;object-fit:cover;border-radius:12px;margin-top:18px">` : ''}
+      <div style="font-size:21px;font-weight:600;margin-top:14px">${esc(r.nombre)}</div>
+      <div>Socio N° ${esc(r.num)} · ${esc(r.estado)}</div>${r.hasta ? `<div>Pagado hasta ${esc(r.hasta)}</div>` : ''}` : ''}
+  </div>
+  <div class="pad">${EMP ? `<button class="bt os" onclick="escanear()">📷 Escanear siguiente</button>` : `<p class="tip">Verificación oficial del Club Deportivo Alvear</p>`}</div>`);
+}
+function escanear() { const c = $('#cam'); c.value = ''; c.click(); }
+$('#cam').addEventListener('change', async ev => {
+  const f = ev.target.files && ev.target.files[0]; if (!f) return;
+  render('<div class="cargando">Leyendo el QR…</div>');
+  try {
+    const url = await achicar(f, 1200, 0.9), img = await cargarImg(url);
+    const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+    const g = c.getContext('2d'); g.drawImage(img, 0, 0);
+    const q = jsQR(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height);
+    if (!q) return resultado({ ok: false, motivo: 'No se pudo leer el QR. Probá de nuevo más cerca.' });
+    verificar(codigoQR(q.data));
+  } catch (e) { resultado({ ok: false, motivo: 'No se pudo leer la foto.' }); }
+});
+function codigoQR(txt) {
+  try {
+    const u = new URL(txt), v = u.searchParams.get('v'); if (v) return v;
+    for (const [, val] of u.searchParams) if (/^\d+(\.0+)?$/.test(val)) return val.replace(/\.0+$/, '');
+  } catch (e) {}
+  return txt;
+}
+
+/* ---------- Empleados ---------- */
+async function emp(fn, ...a) {
+  try { return await api(fn, EMP && EMP.token, ...a); }
+  catch (e) { if (msg(e).indexOf('SESION') >= 0) { EMP = null; LS.set('cda_emp', null); loginEmp('Tu sesión venció. Ingresá de nuevo.'); throw new Error('Sesión vencida'); } throw e; }
+}
+function loginEmp(aviso) {
+  render(`${hd('Ingreso empleados', '', true, 'inicio()')}
+  <div class="pad">
+    <label class="lb">Tu nombre</label><input id="e_nom" autocomplete="username">
+    <label class="lb">PIN</label><input id="e_pin" type="password" inputmode="numeric" autocomplete="current-password">
+    <div class="err" id="e_err">${esc(aviso || '')}</div>
+    <button class="bt os" id="e_btn" onclick="entrarEmp()">Ingresar</button>
+  </div>`);
+}
+async function entrarEmp() {
+  const b = $('#e_btn'); ocupado(b, true);
+  try { EMP = await api('ingresarEmpleado', $('#e_nom').value, $('#e_pin').value); LS.set('cda_emp', JSON.stringify(EMP)); panel(); }
+  catch (e) { $('#e_err').textContent = msg(e); ocupado(b, false); }
+}
+function salirEmp() { EMP = null; LS.set('cda_emp', null); inicio(); }
+function panel() {
+  if (!EMP) return loginEmp();
+  const r = EMP.rol, sec = r === 'secretaria' || r === 'comision';
+  render(`${hd(r === 'porteria' ? 'Portería' : r === 'comision' ? 'Comisión' : 'Secretaría', 'Hola, ' + EMP.nombre, true)}
+  <div class="pad">
+    <button class="bt os" style="padding:22px;font-size:18px" onclick="escanear()">📷 Escanear carnet</button>
+    <div style="display:flex;gap:8px;margin-top:10px"><input id="p_num" inputmode="numeric" placeholder="o escribí el N° de socio"><button class="bt ln" style="width:auto;margin:0;padding:0 18px" onclick="verificar($('#p_num').value)">Ver</button></div>
+    ${sec ? `<hr style="border:0;border-top:1px solid #D9C3B8;margin:20px 0 4px">
+      <input id="b_q" placeholder="Buscar por nombre, DNI o N°" style="margin-top:12px" oninput="buscarSocio(this.value)">
+      <div class="lista" id="b_res"></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <button class="bt" onclick="alta(true)">Nuevo socio</button>
+        <button class="bt" onclick="verResumen()">Resumen del mes</button>
+      </div>
+      <button class="bt os" onclick="imprimir()">🪪 Imprimir carnets</button>` : ''}
+    ${r === 'comision' ? `<button class="bt ln" onclick="verEmpleados()">Empleados y PIN</button>` : ''}
+    <button class="bt ln" style="font-size:14px;padding:10px" onclick="salirEmp()">Cerrar sesión</button>
+  </div>`);
+}
+let tBusca;
+function buscarSocio(q) {
+  clearTimeout(tBusca);
+  tBusca = setTimeout(async () => {
+    const res = $('#b_res'); if (!res) return;
+    if (q.trim().length < 2) return res.innerHTML = '';
+    try {
+      const l = await emp('buscar', q);
+      res.innerHTML = l.length ? l.map(s => `<div class="it" onclick="abrirFicha(${Number(s.num)})"><div><b>${esc(s.nombre)}</b><br><small>N° ${esc(s.num)}</small></div><span class="chip ${s.semaforo}">${esc(s.estado)}</span></div>`).join('')
+                               : '<p class="tip">Sin resultados</p>';
+    } catch (e) { res.innerHTML = `<p class="err">${esc(msg(e))}</p>`; }
+  }, 350);
+}
+async function abrirFicha(n) {
+  render('<div class="cargando">Abriendo ficha…</div>');
+  try { ficha(await emp('ficha', n)); } catch (e) { panel(); }
+}
+function ficha(c) {
+  ACTUAL = c;
+  const txt = `Hola ${c.nombre.split(' ')[0]}, te escribimos del Club Deportivo Alvear. Tu cuota figura pendiente.` +
+    (CONF.mpLink ? ` Podés pasarte al débito automático por MercadoPago acá: ${CONF.mpLink}` : '') + ' ¡Gracias por bancar a los Rojinegros!';
+  render(`${hd('Ficha del socio', 'N° ' + c.num, true, 'panel()')}
+  <div class="pad">
+    <div style="display:flex;gap:14px;align-items:center">
+      ${c.foto ? `<img src="${c.foto}" style="width:74px;height:92px;object-fit:cover;border-radius:8px">` : `<div style="width:74px;height:92px;border-radius:8px;background:#D9C3B8"></div>`}
+      <div><div style="font-size:19px;font-weight:600">${esc(c.nombre)}</div><span class="chip ${c.semaforo}">${esc(c.estado)}</span></div>
+    </div>
+    <div style="margin-top:12px">
+      <div class="row"><span>DNI</span><span>${esc(c.dni)}</span></div>
+      <div class="row"><span>Teléfono</span><span>${esc(c.tel)}</span></div>
+      <div class="row"><span>Forma de pago</span><span>${c.mp ? 'MercadoPago' : 'Cobrador / transferencia'}</span></div>
+      ${c.cobrador ? `<div class="row"><span>Cobrador</span><span>${esc(c.cobrador)}</span></div>` : ''}
+      <div class="row"><span>Pagado hasta</span><span>${esc(c.hasta || '—')}</span></div>
+    </div>
+    ${c.faltan && c.faltan.length ? `<div style="background:#FFF1C7;color:#633806;border-radius:10px;padding:10px 12px;margin-top:12px">Faltan datos: <b>${esc(c.faltan.join(', '))}</b>. Sin DNI no puede entrar a su carnet.</div>` : ''}
+    <button class="bt os" onclick="editarDatos()">Editar datos y foto</button>
+    ${!c.mp ? `<label class="lb">Medio de pago</label><select id="f_medio"><option>Efectivo</option><option>Transferencia</option></select>
+      <button class="bt" onclick="dosToques(this,()=>accion(this,'registrarPago',$('#f_medio').value))">Registrar pago ${pesos(CONF.trimestre)} (trimestre)</button>` : ''}
+    ${c.whatsapp ? `<a class="bt ln" target="_blank" href="https://wa.me/${esc(c.whatsapp)}?text=${encodeURIComponent(txt)}">Enviar recordatorio por WhatsApp</a>` : ''}
+    ${!c.mp ? `<button class="bt ln" onclick="dosToques(this,()=>accion(this,'marcarMercadoPago'))">Ya se suscribió a MercadoPago</button>` : ''}
+    <div class="err" id="f_err"></div>
+  </div>`);
+}
+function editarDatos() {
+  const c = ACTUAL; FOTO = null;
+  render(`${hd('Editar datos', c.nombre + ' · N° ' + c.num, true, 'ficha(ACTUAL)')}
+  <div class="pad">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      <div><label class="lb">DNI</label><input id="d_dni" inputmode="numeric" value="${esc(c.dniCrudo || '')}"></div>
+      <div><label class="lb">Nacimiento</label><input id="d_nac" type="date" value="${esc(c.nac || '')}"></div>
+    </div>
+    <label class="lb">WhatsApp</label><input id="d_tel" inputmode="tel" value="${esc(c.tel || '')}" placeholder="2344 15 123456">
+    <label class="lb">Foto para el carnet</label>
+    <label class="foto" for="d_foto" id="a_prev">${c.foto ? `<img src="${c.foto}" style="width:120px;height:150px;object-fit:cover;border-radius:10px"><br><small>Tocá para cambiarla</small>` : '📷<br>Sacale una foto de frente, con buena luz'}</label>
+    <input type="file" id="d_foto" accept="image/*" hidden onchange="cargarFoto(this)">
+    <p class="tip">También podés elegir una foto que te haya mandado por WhatsApp.</p>
+    <div class="err" id="d_err"></div>
+    <button class="bt" id="d_btn" onclick="guardarDatos()">Guardar</button>
+    <button class="bt ln" onclick="ficha(ACTUAL)">Cancelar</button>
+  </div>`);
+}
+async function guardarDatos() {
+  const d = { dni: $('#d_dni').value, nac: $('#d_nac').value, tel: $('#d_tel').value, foto: FOTO };
+  const e = $('#d_err'); e.textContent = '';
+  if (d.dni && !/^\d{7,8}$/.test(d.dni.replace(/\D/g, ''))) return e.textContent = 'El DNI tiene que tener 7 u 8 números.';
+  if (d.tel && d.tel.replace(/\D/g, '').length < 8) return e.textContent = 'Revisá el número de WhatsApp.';
+  const b = $('#d_btn'); ocupado(b, true);
+  try { ficha(await emp('editarSocio', ACTUAL.num, d)); }
+  catch (x) { e.textContent = msg(x); ocupado(b, false); }
+}
+async function accion(btn, fn, ...a) {
+  ocupado(btn, true);
+  try { ficha(await emp(fn, ACTUAL.num, ...a)); } catch (e) { const x = $('#f_err'); if (x) x.textContent = msg(e); ocupado(btn, false); }
+}
+async function verResumen() {
+  render('<div class="cargando">Calculando…</div>');
+  let r; try { r = await emp('resumen'); } catch (e) { return panel(); }
+  const e = r.estados, mal = (e['Moroso'] || 0) + (e['Sin pago este mes'] || 0);
+  render(`${hd('Resumen del mes', '', true, 'panel()')}
+  <div class="pad"><div class="met">
+    <div>Socios activos<b>${r.total}</b></div>
+    <div>En MercadoPago<b>${r.pctMp}%</b><small>${r.mp} socios</small></div>
+    <div>Al día<b>${e['Al día'] || 0}</b></div>
+    <div>Deben<b>${mal}</b><small>${e['Atrasado leve'] || 0} atrasados leves</small></div>
+    <div>Cobrado en secretaría<b>${pesos(r.cobradoMes)}</b><small>${r.pagosMes} pagos este mes</small></div>
+    <div>MercadoPago estimado<b>${pesos(r.mpEstimado)}</b><small>por mes</small></div>
+  </div>${e['Sin dato de pago'] ? `<p class="tip">${e['Sin dato de pago']} socios sin dato de pago cargado.</p>` : ''}</div>`);
+}
+async function verEmpleados(pinNuevo) {
+  render('<div class="cargando">Cargando…</div>');
+  let l; try { l = await emp('listarEmpleados'); } catch (e) { return panel(); }
+  render(`${hd('Empleados', 'Solo comisión', true, 'panel()')}
+  <div class="pad">
+    ${pinNuevo ? `<div class="card" style="padding:14px"><b>PIN de ${esc(pinNuevo.nombre)}:</b> <span style="font-size:26px;letter-spacing:3px;color:#E23A3A">${esc(pinNuevo.pin)}</span><br><small>Pasáselo en persona. No se vuelve a mostrar.</small></div>` : ''}
+    <div class="lista">${l.map(u => `<div class="it" style="cursor:default"><div><b>${esc(u.nombre)}</b><br><small>${esc(u.rol)}</small></div>
+      <button class="bt ${u.activo ? 'ok' : 'ln'}" style="width:auto;margin:0;padding:6px 12px;font-size:13px" data-n="${esc(u.nombre)}" data-a="${u.activo ? 0 : 1}" onclick="activo(this)">${u.activo ? 'Activo' : 'Inactivo'}</button></div>`).join('')}</div>
+    <label class="lb" style="margin-top:20px">Nombre</label><input id="u_nom">
+    <label class="lb">Rol</label><select id="u_rol"><option value="porteria">Portería</option><option value="secretaria">Secretaría / cobrador</option><option value="comision">Comisión</option></select>
+    <div class="err" id="u_err"></div>
+    <button class="bt os" onclick="nuevoEmp(this)">Crear o renovar PIN</button>
+  </div>`);
+}
+async function nuevoEmp(b) {
+  ocupado(b, true);
+  try { verEmpleados(await emp('guardarEmpleado', $('#u_nom').value, $('#u_rol').value)); }
+  catch (e) { $('#u_err').textContent = msg(e); ocupado(b, false); }
+}
+async function activo(b) {
+  ocupado(b, true);
+  try { await emp('cambiarActivo', b.dataset.n, b.dataset.a === '1'); verEmpleados(); } catch (e) { ocupado(b, false); }
+}
+
+/* ---------- Carnet físico (PDF para imprenta) ---------- */
+let LISTA_C = [], PDF_NUMS = [];
+async function imprimir() {
+  render('<div class="cargando">Cargando socios…</div>');
+  try { LISTA_C = await emp('listaCarnets'); } catch (e) { return panel(); }
+  const pend = LISTA_C.filter(s => !s.emitido).length;
+  render(`${hd('Imprimir carnets', 'PDF A4 · 10 carnets por hoja', true, 'panel()')}
+  <div class="pad">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+      <button class="bt ln" style="margin:0;padding:10px;font-size:14px" onclick="elegirC('pend')">Sin carnet (${pend})</button>
+      <button class="bt ln" style="margin:0;padding:10px;font-size:14px" onclick="elegirC('nada')">Ninguno</button>
+    </div>
+    <div class="lista" id="c_lista">${LISTA_C.map(s => `<label class="it" style="justify-content:flex-start;gap:10px">
+      <input type="checkbox" style="width:auto" value="${Number(s.num)}" ${s.emitido ? '' : 'checked'} onchange="contarC()">
+      <div style="flex:1"><b>${esc(s.nombre)}</b><br><small>N° ${esc(s.num)}${s.emitido ? ' · ya tiene carnet' : ''}</small></div>
+      ${!s.foto || !s.dni ? `<small style="color:#8A6A0B;text-align:right">${[!s.foto && 'sin foto', !s.dni && 'sin DNI'].filter(Boolean).join('<br>')}</small>` : ''}</label>`).join('')}</div>
+    <label class="op" style="margin-top:14px"><input type="checkbox" id="c_dorso" checked><div><b>Incluir dorso</b><br><small>Para imprimir doble faz. Si la imprenta cobra aparte, sacalo.</small></div></label>
+    <div class="err" id="c_err"></div>
+    <button class="bt" id="c_btn" onclick="generarPDF()">Generar PDF</button>
+    <p class="tip">Los que dicen "sin foto" salen con el recuadro vacío. Conviene cargarles la foto antes.</p>
+  </div>`);
+  contarC();
+}
+function elegirC(m) { document.querySelectorAll('#c_lista input').forEach(c => { const s = LISTA_C.find(x => x.num === Number(c.value)); c.checked = m === 'pend' ? !s.emitido : false; }); contarC(); }
+function elegidosC() { return [...document.querySelectorAll('#c_lista input:checked')].map(c => Number(c.value)); }
+function contarC() { const n = elegidosC().length, b = $('#c_btn'); if (b && !b.disabled) b.textContent = n ? `Generar PDF (${n} carnet${n > 1 ? 's' : ''})` : 'Generar PDF'; }
+function cargarScript(src) {
+  return new Promise((ok, ko) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => ko(new Error('No se pudo cargar el generador de PDF. Revisá internet.')); document.head.appendChild(s); });
+}
+// Matriz del QR (mismo contenido que el carnet digital) para dibujarlo como vector en el PDF.
+function qrMatriz(txt) {
+  const q = new QRCode(document.createElement('div'), { text: txt, width: 64, height: 64, correctLevel: QRCode.CorrectLevel.M });
+  const m = q._oQRCode, n = m.getModuleCount(), filas = [];
+  for (let r = 0; r < n; r++) { const f = []; for (let c = 0; c < n; c++) f.push(m.isDark(r, c)); filas.push(f); }
+  return filas;
+}
+function qrPDF(doc, filas, x, y, lado) {
+  const n = filas.length, k = lado / n;
+  doc.setFillColor(...RGB.negro);
+  filas.forEach((f, r) => { for (let c = 0; c < n; c++) if (f[c]) { let e = c; while (e + 1 < n && f[e + 1]) e++; doc.rect(x + c * k, y + r * k, (e - c + 1) * k + 0.01, k + 0.01, 'F'); c = e; } });
+}
+async function fotoRecortada(src, w, h) {
+  const img = await cargarImg(src); if (!img) return null;
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const k = Math.max(w / img.width, h / img.height), iw = img.width * k, ih = img.height * k;
+  c.getContext('2d').drawImage(img, (w - iw) / 2, (h - ih) / 2, iw, ih);
+  return c.toDataURL('image/jpeg', 0.88);
+}
+async function generarPDF() {
+  const nums = elegidosC(), e = $('#c_err'); e.textContent = '';
+  if (!nums.length) return e.textContent = 'Elegí al menos un socio.';
+  const b = $('#c_btn'); b.disabled = true;
+  try {
+    b.textContent = 'Preparando…';
+    if (!window.jspdf) await cargarScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+    const datos = [];
+    for (let i = 0; i < nums.length; i += 10) {
+      b.textContent = `Buscando datos ${Math.min(i + 10, nums.length)} de ${nums.length}…`;
+      datos.push(...await emp('carnetsParaImprimir', nums.slice(i, i + 10)));
+    }
+    b.textContent = 'Armando el PDF…';
+    for (const c of datos) { c.qrM = qrMatriz(c.qr); c.fotoImg = c.foto ? await fotoRecortada(c.foto, 370, 470) : null; }
+    const conDorso = $('#c_dorso').checked, blob = armarPDF(datos, conDorso);
+    PDF_NUMS = datos.map(c => c.num);
+    const url = URL.createObjectURL(blob), nombre = `carnets-alvear-${new Date().toISOString().slice(0, 10)}.pdf`;
+    render(`${hd('PDF listo', datos.length + ' carnets', true, 'imprimir()')}
+    <div class="pad" style="text-align:center">
+      <div style="font-size:54px">🪪</div>
+      <div style="font-size:19px;font-weight:600">${datos.length} carnet${datos.length > 1 ? 's' : ''} en ${Math.ceil(datos.length / 10)} hoja${datos.length > 10 ? 's' : ''} A4</div>
+      <a class="bt" href="${url}" download="${nombre}">Descargar PDF</a>
+      <p class="tip">Llevalo a la imprenta: tamaño real (100%, sin ajustar a la página).${conDorso ? ' El dorso va en las hojas pares, para doble faz.' : ''}</p>
+      <button class="bt ln" id="c_marca" onclick="dosToques(this,()=>marcarEmitidos(this))">Marcar estos ${datos.length} como "Carnet emitido"</button>
+      <div class="err" id="c_err2"></div>
+      <button class="bt ln" style="font-size:14px;padding:10px" onclick="panel()">Volver al panel</button>
+    </div>`);
+  } catch (x) { e.textContent = msg(x); b.disabled = false; contarC(); }
+}
+async function marcarEmitidos(btn) {
+  ocupado(btn, true);
+  try { const n = await emp('marcarCarnetsEmitidos', PDF_NUMS); btn.className = 'bt ok'; btn.textContent = `Listo: ${n} marcados como emitidos`; }
+  catch (e) { $('#c_err2').textContent = msg(e); ocupado(btn, false); }
+}
+function armarPDF(lista, conDorso) {
+  const { jsPDF } = window.jspdf, doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  const W = 85.6, H = 54, GX = 4, GY = 2, X0 = (210 - 2 * W - GX) / 2, Y0 = (297 - 5 * H - 4 * GY) / 2;
+  const pos = (k, espejo) => { const col = k % 2, fila = Math.floor(k / 2); return [X0 + (espejo ? 1 - col : col) * (W + GX), Y0 + fila * (H + GY)]; };
+  for (let p = 0; p < lista.length; p += 10) {
+    if (p) doc.addPage();
+    const hoja = lista.slice(p, p + 10);
+    hoja.forEach((c, k) => frente(doc, c, ...pos(k, false), W, H));
+    if (conDorso) { doc.addPage(); hoja.forEach((c, k) => dorso(doc, ...pos(k, true), W, H)); }
+  }
+  return doc.output('blob');
+}
+const RGB = { negro: [21, 21, 21], rojo: [179, 18, 30], crema: [243, 231, 211], rojoClaro: [226, 58, 58], gris: [201, 169, 160] };
+function escudoPDF(doc, x, y, s) {
+  if (CONF.escudo) { try { doc.addImage(CONF.escudo, 'PNG', x, y, s, s, 'escudo'); return; } catch (e) {} }
+  doc.setFillColor(...RGB.rojo); doc.circle(x + s / 2, y + s / 2, s / 2, 'F');
+  doc.setTextColor(...RGB.crema); doc.setFont('helvetica', 'bold'); doc.setFontSize(s * 0.9); doc.text('CDA', x + s / 2, y + s / 2 + s * 0.12, { align: 'center' });
+}
+// Escribe el nombre achicándolo hasta "min"; si igual no entra, lo pasa a dos renglones. Devuelve cuánto bajó.
+function textoAjustado(doc, txt, x, y, ancho, tam, min) {
+  doc.setFontSize(tam); while (doc.getTextWidth(txt) > ancho && tam > min) { tam -= 0.25; doc.setFontSize(tam); }
+  if (doc.getTextWidth(txt) <= ancho) { doc.text(txt, x, y); return 0; }
+  let l = doc.splitTextToSize(txt, ancho);
+  if (l.length > 2) { l = [l[0], l.slice(1).join(' ')]; while (doc.getTextWidth(l[1]) > ancho && l[1].length > 4) l[1] = l[1].slice(0, -2) + '…'; }
+  doc.text(l, x, y, { lineHeightFactor: 1.1 });
+  return l.length > 1 ? tam * 0.3528 * 1.1 : 0;
+}
+function frente(doc, c, x, y, W, H) {
+  doc.setFillColor(...RGB.negro); doc.roundedRect(x, y, W, H, 3, 3, 'F');
+  doc.setFillColor(...RGB.rojo); doc.rect(x, y + 13, W, 1.25, 'F');
+  doc.roundedRect(x, y + H - 8, W, 8, 3, 3, 'F'); doc.setFillColor(...RGB.negro); doc.rect(x, y + H - 8, W, 3, 'F');
+  escudoPDF(doc, x + 3.5, y + 1.6, 10);
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor(...RGB.crema); doc.text('Club Deportivo Alvear', x + 15.5, y + 6.6);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(...RGB.rojoClaro); doc.text('Carnet de socio · Los Rojinegros', x + 15.5, y + 10.7);
+  doc.setFillColor(...RGB.crema); doc.roundedRect(x + 3.5, y + 17, 18.5, 23.5, 1, 1, 'F');
+  if (c.fotoImg) doc.addImage(c.fotoImg, 'JPEG', x + 4, y + 17.5, 17.5, 22.5);
+  doc.setTextColor(...RGB.crema); doc.setFont('helvetica', 'bold');
+  const baja = textoAjustado(doc, c.nombre, x + 25, y + 21.5, 34.5, 9.5, 8);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.text('Socio N° ' + c.num, x + 25, y + 26.5 + baja);
+  let ly = 30.8 + baja; if (c.dni) { doc.text('DNI ' + c.dni, x + 25, y + ly); ly += 4.3; }
+  if (c.alta) { doc.setTextColor(...RGB.gris); doc.text('Socio desde ' + c.alta, x + 25, y + ly); }
+  doc.setFillColor(...RGB.crema); doc.roundedRect(x + 61.5, y + 17.5, 21, 21, 1, 1, 'F');
+  if (c.qrM) qrPDF(doc, c.qrM, x + 63, y + 19, 18);
+  doc.setFontSize(6); doc.setTextColor(...RGB.gris);
+  doc.text('Escaneá en portería', x + 72, y + 41.8, { align: 'center' });
+  doc.text('Cuota verificada en vivo con el QR', x + 3.5, y + 44.3);
+  doc.setFontSize(6.5); doc.setTextColor(...RGB.crema); doc.text('Fundado el 20/08/1919', x + W / 2, y + H - 1.8, { align: 'center' });
+}
+function dorso(doc, x, y, W, H) {
+  doc.setFillColor(...RGB.negro); doc.roundedRect(x, y, W, H, 3, 3, 'F');
+  doc.setFillColor(...RGB.rojo);
+  doc.roundedRect(x, y, 8, H, 3, 3, 'F'); doc.rect(x + 4, y, 4, H, 'F');
+  doc.rect(x + 16, y, 8, H, 'F'); doc.rect(x + W - 24, y, 8, H, 'F');
+  doc.roundedRect(x + W - 8, y, 8, H, 3, 3, 'F'); doc.rect(x + W - 8, y, 4, H, 'F');
+  escudoPDF(doc, x + W / 2 - 8, y + 4, 16);
+  const cx = x + W / 2;
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(7); doc.setTextColor(...RGB.crema);
+  doc.text('Carnet personal', cx, y + 26.5, { align: 'center' }); doc.text('e intransferible', cx, y + 30, { align: 'center' });
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(6.5); doc.text('Presentalo al ingresar', cx, y + 34, { align: 'center' });
+  doc.setTextColor(...RGB.gris); doc.text('Av. Sarmiento 1104', cx, y + 40.5, { align: 'center' }); doc.text('General Alvear · Bs. As.', cx, y + 44, { align: 'center' });
+  doc.setTextColor(...RGB.rojoClaro); doc.text('@clubdeportivoalvear', cx, y + 49.5, { align: 'center' });
+}
+
+arrancar();
+</script>
+</body>
+</html>
