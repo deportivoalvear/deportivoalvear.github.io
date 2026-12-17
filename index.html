@@ -116,6 +116,8 @@ function alta(staff) {
       <div><label class="lb">Nacimiento</label><input id="a_nac" type="date"></div>
     </div>
     <label class="lb">WhatsApp</label><input id="a_tel" inputmode="tel" placeholder="2344 15 123456">
+    <label class="lb">Mail (opcional)</label><input id="a_mail" type="email" inputmode="email" autocomplete="email" placeholder="nombre@gmail.com">
+    ${promosCheck('a_promo')}
     <label class="lb">Foto para el carnet ${staff ? '(opcional)' : ''}</label>
     <label class="foto" for="a_foto" id="a_prev">📷<br>Sacate una selfie de frente, con buena luz</label>
     <input type="file" id="a_foto" accept="image/*" capture="user" hidden onchange="cargarFoto(this)">
@@ -125,6 +127,12 @@ function alta(staff) {
     <div class="err" id="a_err"></div>
     <button class="bt" id="a_btn" onclick="enviarAlta(${staff ? 'true' : 'false'})">${staff ? 'Dar de alta' : 'Enviar adhesión'}</button>
   </div>`);
+}
+const mailOk = m => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(m).trim());
+function promosCheck(id, marcado = true) {
+  return `<label style="display:flex;gap:10px;align-items:flex-start;margin-top:8px;font-size:14px;cursor:pointer">
+    <input type="checkbox" id="${id}" ${marcado ? 'checked' : ''} style="width:20px;height:20px;margin:1px 0 0;flex-shrink:0;accent-color:#B3121E">
+    <span>Quiero recibir promociones, descuentos y novedades del club. Me puedo dar de baja cuando quiera.</span></label>`;
 }
 function elegir(p) {
   PAGO = p;
@@ -151,11 +159,12 @@ function achicar(file, max, calidad) {
   });
 }
 async function enviarAlta(staff) {
-  const d = { nombre: $('#a_nom').value.trim(), dni: $('#a_dni').value, nac: $('#a_nac').value, tel: $('#a_tel').value, pago: PAGO, foto: FOTO };
+  const d = { nombre: $('#a_nom').value.trim(), dni: $('#a_dni').value, nac: $('#a_nac').value, tel: $('#a_tel').value, email: $('#a_mail').value.trim(), promos: $('#a_promo').checked, pago: PAGO, foto: FOTO };
   const e = $('#a_err'); e.textContent = '';
   if (d.nombre.split(' ').filter(Boolean).length < 2) return e.textContent = 'Escribí nombre y apellido.';
   if (!/^\d{7,8}$/.test(d.dni.replace(/\D/g, ''))) return e.textContent = 'El DNI tiene que tener 7 u 8 números.';
   if (d.tel.replace(/\D/g, '').length < 8) return e.textContent = 'Revisá el número de WhatsApp.';
+  if (d.email && !mailOk(d.email)) return e.textContent = 'Revisá el mail: tiene que ser del tipo nombre@gmail.com.';
   if (!staff && !FOTO) return e.textContent = 'Falta la foto para el carnet.';
   const b = $('#a_btn'); ocupado(b, true);
   try {
@@ -220,11 +229,31 @@ function verCarnet(c) {
     <div style="background:#F3E7D3;border-radius:12px;padding:12px;margin:16px auto 0;width:184px"><div id="qr"></div></div>
     <p class="tip" style="color:#C9A9A0">Mostralo en la entrada · se verifica en vivo</p>
     ${!c.mp && CONF.mpLink ? `<a class="bt" href="${esc(CONF.mpLink)}" target="_blank">Pasarme al débito por MercadoPago</a>` : ''}
+    <div id="mi_mail">${cajaMail(c)}</div>
     <button class="bt ln" style="color:#F3E7D3;border-color:#F3E7D3" onclick="descargar()">Descargar carnet</button>
     <p class="tip" style="color:#C9A9A0">Consejo: agregá esta página a la pantalla de inicio y queda como una app.</p>
     <button class="bt ln" style="color:#9A6A66;border-color:#5a4a48;font-size:14px;padding:10px" onclick="LS.set('cda_socio',null);inicio()">Salir</button>
   </div>`);
   new QRCode($('#qr'), { text: c.qr, width: 160, height: 160, colorDark: '#151515', colorLight: '#F3E7D3', correctLevel: QRCode.CorrectLevel.M });
+}
+/* Mail del socio: si no lo tiene, se lo pide; si lo tiene, lo puede cambiar */
+function cajaMail(c, editar) {
+  if (c.email && !editar) return `<p class="tip" style="color:#C9A9A0;margin-top:14px">${c.promos ? 'Recibís promociones en' : 'Tu mail:'} <b>${esc(c.email)}</b> · <button type="button" style="background:none;border:0;padding:0;color:#E23A3A;text-decoration:underline;font:inherit;cursor:pointer" onclick="$('#mi_mail').innerHTML=cajaMail(ACTUAL,true)">cambiar</button></p>`;
+  return `<div style="background:#F3E7D3;color:#151515;border-radius:12px;padding:14px;margin-top:16px;text-align:left">
+    <b style="color:#B3121E">${c.email ? 'Tu mail' : '🎁 Promos y descuentos para socios'}</b>
+    ${c.email ? '' : '<div style="font-size:14px;margin-top:4px">Dejanos tu mail y enterate primero de los beneficios del club.</div>'}
+    <input id="m_mail" type="email" inputmode="email" autocomplete="email" placeholder="nombre@gmail.com" value="${esc(c.email || '')}" style="margin-top:10px">
+    ${promosCheck('m_promo', c.email ? c.promos : true)}
+    <div class="err" id="m_err"></div>
+    <button class="bt" id="m_btn" style="margin-top:10px" onclick="guardarMail()">Guardar mail</button>
+  </div>`;
+}
+async function guardarMail() {
+  const m = $('#m_mail').value.trim(), e = $('#m_err'); e.textContent = '';
+  if (!mailOk(m)) return e.textContent = 'Revisá el mail: tiene que ser del tipo nombre@gmail.com.';
+  const b = $('#m_btn'); ocupado(b, true);
+  try { ACTUAL = await api('guardarMiEmail', LS.get('cda_socio'), m, $('#m_promo').checked); $('#mi_mail').innerHTML = cajaMail(ACTUAL); }
+  catch (x) { if (msg(x) === 'SESION') { LS.set('cda_socio', null); return loginSocio(); } e.textContent = msg(x); ocupado(b, false); }
 }
 function cargarImg(src) { return new Promise(ok => { if (!src) return ok(null); const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; }); }
 async function descargar() {
@@ -362,6 +391,7 @@ function ficha(c) {
     <div style="margin-top:12px">
       <div class="row"><span>DNI</span><span>${esc(c.dni)}</span></div>
       <div class="row"><span>Teléfono</span><span>${esc(c.tel)}</span></div>
+      <div class="row"><span>Mail</span><span style="word-break:break-all;text-align:right">${esc(c.email || '—')}${c.email ? (c.promos ? ' ✔ promos' : ' · sin promos') : ''}</span></div>
       <div class="row"><span>Forma de pago</span><span>${c.mp ? 'MercadoPago' : 'Cobrador / transferencia'}</span></div>
       ${c.cobrador ? `<div class="row"><span>Cobrador</span><span>${esc(c.cobrador)}</span></div>` : ''}
       <div class="row"><span>Pagado hasta</span><span>${esc(c.hasta || '—')}</span></div>
@@ -384,6 +414,8 @@ function editarDatos() {
       <div><label class="lb">Nacimiento</label><input id="d_nac" type="date" value="${esc(c.nac || '')}"></div>
     </div>
     <label class="lb">WhatsApp</label><input id="d_tel" inputmode="tel" value="${esc(c.tel || '')}" placeholder="2344 15 123456">
+    <label class="lb">Mail</label><input id="d_mail" type="email" inputmode="email" value="${esc(c.email || '')}" placeholder="nombre@gmail.com">
+    ${promosCheck('d_promo', c.email ? c.promos : true)}
     <label class="lb">Foto para el carnet</label>
     <label class="foto" for="d_foto" id="a_prev">${c.foto ? `<img src="${c.foto}" style="width:120px;height:150px;object-fit:cover;border-radius:10px"><br><small>Tocá para cambiarla</small>` : '📷<br>Sacale una foto de frente, con buena luz'}</label>
     <input type="file" id="d_foto" accept="image/*" hidden onchange="cargarFoto(this)">
@@ -394,8 +426,10 @@ function editarDatos() {
   </div>`);
 }
 async function guardarDatos() {
-  const d = { dni: $('#d_dni').value, nac: $('#d_nac').value, tel: $('#d_tel').value, foto: FOTO };
+  const d = { dni: $('#d_dni').value, nac: $('#d_nac').value, tel: $('#d_tel').value, email: $('#d_mail').value.trim(), foto: FOTO };
+  if (d.email || ACTUAL.email) d.promos = $('#d_promo').checked;
   const e = $('#d_err'); e.textContent = '';
+  if (d.email && !mailOk(d.email)) return e.textContent = 'Revisá el mail.';
   if (d.dni && !/^\d{7,8}$/.test(d.dni.replace(/\D/g, ''))) return e.textContent = 'El DNI tiene que tener 7 u 8 números.';
   if (d.tel && d.tel.replace(/\D/g, '').length < 8) return e.textContent = 'Revisá el número de WhatsApp.';
   const b = $('#d_btn'); ocupado(b, true);
