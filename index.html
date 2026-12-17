@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Socios · Club Deportivo Alvear</title>
+<title>Socios Â· Club Deportivo Alvear</title>
 <link rel="icon" href="escudo.png">
 <link rel="apple-touch-icon" href="escudo.png">
 <link rel="manifest" href="manifest.json">
@@ -261,14 +261,14 @@ async function verificar(v) {
 }
 function resultado(r) {
   const col = !r.ok ? 'rojo' : r.semaforo;
-  const titulo = !r.ok ? r.motivo : col === 'verde' ? 'Puede pasar' : col === 'amarillo' ? 'Puede pasar · avisale que regularice' : 'No está al día';
+  const titulo = !r.ok ? r.motivo : col === 'rojo' ? 'No está al día' : r.estado;
   render(`${hd('Portería', EMP ? EMP.nombre : 'Verificación de socio', true, EMP ? 'panel()' : '')}
   <div class="full ${col}" style="justify-content:flex-start;padding-top:36px">
     <div style="font-size:60px;line-height:1">${col === 'verde' ? '✔' : col === 'amarillo' ? '!' : '✖'}</div>
     <div style="font-size:26px;font-weight:700;margin-top:6px">${esc(titulo)}</div>
     ${r.ok ? `${r.foto ? `<img src="${r.foto}" style="width:130px;height:160px;object-fit:cover;border-radius:12px;margin-top:18px">` : ''}
       <div style="font-size:21px;font-weight:600;margin-top:14px">${esc(r.nombre)}</div>
-      <div>Socio N° ${esc(r.num)} · ${esc(r.estado)}</div>${r.hasta ? `<div>Pagado hasta ${esc(r.hasta)}</div>` : ''}` : ''}
+      <div>Socio N° ${esc(r.num)}${col === 'rojo' ? ' · ' + esc(r.estado) : ''}</div>${r.hasta ? `<div>Pagado hasta ${esc(r.hasta)}</div>` : ''}` : ''}
   </div>
   <div class="pad">${EMP ? `<button class="bt os" onclick="escanear()">📷 Escanear siguiente</button>` : `<p class="tip">Verificación oficial del Club Deportivo Alvear</p>`}</div>`);
 }
