@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Socios Â· Club Deportivo Alvear</title>
+<title>Socios &middot; Club Deportivo Alvear</title>
 <link rel="icon" href="escudo.png">
 <link rel="apple-touch-icon" href="escudo.png">
 <link rel="manifest" href="manifest.json">
@@ -33,7 +33,7 @@ input,select{width:100%;font-size:16px;padding:11px 12px;border:1px solid #C9A9A
 .verde{background:#1E5C2A;color:#D6F0D0}.amarillo{background:#8A6A0B;color:#FFF1C7}.rojo{background:#8E1520;color:#FBD5D5}
 .card{background:#151515;color:#F3E7D3;border-radius:16px;overflow:hidden}
 .row{display:flex;justify-content:space-between;border-bottom:1px solid #D9C3B8;padding:8px 0}
-.lista div.it{background:#FBF5EA;border:1px solid #D9C3B8;border-radius:10px;padding:10px 12px;margin-top:8px;display:flex;justify-content:space-between;align-items:center;cursor:pointer}
+.lista .it{background:#FBF5EA;border:1px solid #D9C3B8;border-radius:10px;padding:10px 12px;margin-top:8px;display:flex;justify-content:space-between;align-items:center;cursor:pointer}
 .met{display:grid;grid-template-columns:1fr 1fr;gap:10px}.met div{background:#FBF5EA;border-radius:12px;padding:12px}.met b{display:block;font-size:24px;color:#B3121E}
 .tip{font-size:13px;color:#9A6A66;text-align:center;margin-top:12px}
 .full{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px}
@@ -456,8 +456,9 @@ async function imprimir() {
       <button class="bt ln" style="margin:0;padding:10px;font-size:14px" onclick="elegirC('pend')">Sin carnet (${pend})</button>
       <button class="bt ln" style="margin:0;padding:10px;font-size:14px" onclick="elegirC('nada')">Ninguno</button>
     </div>
-    <div class="lista" id="c_lista">${LISTA_C.map(s => `<label class="it" style="justify-content:flex-start;gap:10px">
-      <input type="checkbox" style="width:auto" value="${Number(s.num)}" ${s.emitido ? '' : 'checked'} onchange="contarC()">
+    <input id="c_q" type="search" placeholder="🔍 Buscar por nombre o N°" style="margin-top:12px" oninput="filtrarC(this.value)">
+    <div class="lista" id="c_lista">${LISTA_C.map(s => `<label class="it" style="justify-content:flex-start;gap:12px" data-q="${esc(normal(s.nombre + ' ' + s.num))}">
+      <input type="checkbox" style="width:22px;height:22px;margin:0;flex-shrink:0;accent-color:#B3121E" value="${Number(s.num)}" ${s.emitido ? '' : 'checked'} onchange="contarC()">
       <div style="flex:1"><b>${esc(s.nombre)}</b><br><small>N° ${esc(s.num)}${s.emitido ? ' · ya tiene carnet' : ''}</small></div>
       ${!s.foto || !s.dni ? `<small style="color:#8A6A0B;text-align:right">${[!s.foto && 'sin foto', !s.dni && 'sin DNI'].filter(Boolean).join('<br>')}</small>` : ''}</label>`).join('')}</div>
     <label class="op" style="margin-top:14px"><input type="checkbox" id="c_dorso" checked><div><b>Incluir dorso</b><br><small>Para imprimir doble faz. Si la imprenta cobra aparte, sacalo.</small></div></label>
@@ -466,6 +467,15 @@ async function imprimir() {
     <p class="tip">Los que dicen "sin foto" salen con el recuadro vacío. Conviene cargarles la foto antes.</p>
   </div>`);
   contarC();
+}
+const normal = t => String(t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+function filtrarC(q) {
+  const p = normal(q).trim().split(/\s+/).filter(Boolean);
+  let n = 0;
+  document.querySelectorAll('#c_lista .it').forEach(it => { const ver = p.every(x => it.dataset.q.includes(x)); it.style.display = ver ? '' : 'none'; if (ver) n++; });
+  let v = $('#c_vacio');
+  if (!n && !v) { v = document.createElement('p'); v.id = 'c_vacio'; v.className = 'tip'; v.textContent = 'Ningún socio coincide con la búsqueda.'; $('#c_lista').after(v); }
+  if (n && v) v.remove();
 }
 function elegirC(m) { document.querySelectorAll('#c_lista input').forEach(c => { const s = LISTA_C.find(x => x.num === Number(c.value)); c.checked = m === 'pend' ? !s.emitido : false; }); contarC(); }
 function elegidosC() { return [...document.querySelectorAll('#c_lista input:checked')].map(c => Number(c.value)); }
