@@ -1,0 +1,9 @@
+{
+  "name": "Socios Club Deportivo Alvear",
+  "short_name": "Socios CDA",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#151515",
+  "theme_color": "#B3121E",
+  "icons": [{ "src": "escudo.png", "sizes": "any", "type": "image/png" }]
+}
